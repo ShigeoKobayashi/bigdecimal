@@ -1441,6 +1441,7 @@ static VP_HANDLE
 
     eb = e / (int)BASE_FIG;
 
+    /* A reused variable can have old digits beyond its current precision. */
     ind_a = 0;
     i     = 0;
     a->frac[ind_a] = 0;
@@ -1454,6 +1455,7 @@ static VP_HANDLE
         if (i < ni) {
             ++ind_a;
             ASSERT(ind_a <= ma); /* Because a->frac has (ma+1) elements */
+            a->frac[ind_a] = 0;
             j = 0;
         }
    }
@@ -1470,6 +1472,7 @@ static VP_HANDLE
         if (i < nf) {
             ++ind_a;
             ASSERT(ind_a <= ma);  /* Because a->frac has (ma+1) elements */
+            a->frac[ind_a] = 0;
             j = 0;
         }
     }
@@ -1691,7 +1694,6 @@ static VP_HANDLE
 		if(mx<ni + nf + 1) {
             return VpException((VP_HANDLE)VP_ERROR_BAD_HANDLE,"Maximum length too short to load value.");
 		}
-		memset(vp->frac,0,sizeof(vp->frac[0])*vp->Prec);
 	} else {
 		mx = Max(ni + nf + 1, mx);
 		vp = (Real*)VpMemAlloc(mx);
