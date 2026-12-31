@@ -2273,7 +2273,6 @@ VP_EXPORT(VP_HANDLE)
  */
 {
     Real *y = (Real*)p;
-    /* fracf: any positive digit under rounding position? */
     int    n,i,ix,ioffset, exptoadd;
     int    shifter;
     VP_DIGIT div,v;
@@ -2284,7 +2283,7 @@ VP_EXPORT(VP_HANDLE)
     exptoadd=0;
     if (ixRound < 0) {
         /* rounding position too left(large). */
-        if((mode!=VP_ROUND_CEIL) && (mode!=VP_ROUND_FLOOR)) {
+        if (mode != VP_ROUND_UP && mode != VP_ROUND_CEIL && mode != VP_ROUND_FLOOR) {
             VpSetZero((VP_HANDLE)y,VP_SIGN(y)); /* truncate everything */
             return p;
         }
@@ -2316,12 +2315,17 @@ VP_EXPORT(VP_HANDLE)
        (v / shifter) - div*10 is just the digit, which is what v ends up being reassigned to.
     */
 
+    /* A zero rounding digit can hide a nonzero remainder, and a five
+       is a tie only when all following digits are zero. */
+    bool tail = v % shifter != 0;
+    /* A normalized value ends in a nonzero group. Check that end first. */
+    for (VP_UINT j = y->Prec - 1; !tail && j > (VP_UINT)ix; --j) {
+        tail = y->frac[j] != 0;
+    }
     v /= shifter;
     div = v / 10;
     v = v - div*10;
-    /* now v is just the digit required.
-       now fracf is whether the digit or any of the remaining digits within v are non-zero
-    */
+    const bool discarded = v != 0 || tail;
 
     /* drop digits after pointed digit */
     memset(y->frac+ix+1, 0, (y->Prec - (ix+1)) * sizeof(VP_DIGIT));
@@ -2345,7 +2349,7 @@ VP_EXPORT(VP_HANDLE)
     case VP_ROUND_DOWN: /* Truncate */
          break;
     case VP_ROUND_UP:   /* Roundup */
-        if (v!=0) ++div;
+        if (discarded) ++div;
     break;
     case VP_ROUND_HALF_UP:
         if (v>=5) ++div;
@@ -2354,13 +2358,13 @@ VP_EXPORT(VP_HANDLE)
         if (v > 5) ++div;
         break;
     case VP_ROUND_CEIL:
-        if (v!=0 && (VP_SIGN(y)>0)) ++div;
+        if (discarded && (VP_SIGN(y)>0)) ++div;
         break;
     case VP_ROUND_FLOOR:
-        if (v!=0 && (VP_SIGN(y)<0)) ++div;
+        if (discarded && (VP_SIGN(y)<0)) ++div;
         break;
     case VP_ROUND_HALF_EVEN: /* Banker's rounding */
-        if (v > 5) ++div;
+        if (v > 5 || (v == 5 && tail)) ++div;
         else if (v == 5) {
             if (ioffset == 0) {
                 /* v is the first decimal digit of its int ;
